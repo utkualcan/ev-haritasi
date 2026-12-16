@@ -219,6 +219,19 @@ path.sancak{fill:url(#tarama);fill-opacity:1}
 .f-ok{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:rgba(17,24,39,.55);color:#fff;font-size:22px;line-height:32px;cursor:pointer;padding:0}
 .f-onc{left:6px}.f-son{right:6px}.f-ok:focus-visible{outline:2px solid #fff}
 .f-say{position:absolute;right:8px;bottom:7px;background:rgba(17,24,39,.6);color:#fff;font-size:11px;padding:1px 7px;border-radius:9px;pointer-events:none}
+#buyut{position:fixed;inset:0;z-index:5000;background:rgba(10,12,16,.97)}
+#buyut[hidden]{display:none}
+.b-serit{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.b-serit::-webkit-scrollbar{display:none}
+.b-kare{flex:none;width:100%;height:100%;display:flex;align-items:center;justify-content:center;scroll-snap-align:start;scroll-snap-stop:always}
+.b-kare img{max-width:100%;max-height:100%;object-fit:contain}
+#buyut button{position:absolute;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;padding:0;width:48px;height:48px;font-size:28px;line-height:46px}
+#buyut button:focus-visible{outline:2px solid #fff}
+#buyut .b-kapat{top:max(12px,env(safe-area-inset-top));right:12px;font-size:32px}
+#buyut .b-onc{left:12px;top:50%;transform:translateY(-50%)}
+#buyut .b-son{right:12px;top:50%;transform:translateY(-50%)}
+.b-say{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));color:#fff;font:600 14px/1 system-ui,sans-serif;background:rgba(0,0,0,.45);padding:6px 12px;border-radius:14px;pointer-events:none}
+@media (hover:none){#buyut .b-onc,#buyut .b-son{display:none}}
 </style>
 </head>
 <body>
@@ -551,7 +564,7 @@ function fotoSerit(e) {
   if (!f.length) return '';
   const kay = d => `var s=this.parentNode.querySelector('.fotolar');s.scrollBy({left:${d}*s.clientWidth,behavior:'smooth'})`;
   return `<div class="foto-kap"><div class="fotolar">` +
-    f.map((u, i) => `<a href="${esc(u.replace('/x5_', '/big_'))}" target="_blank" rel="noopener noreferrer"><img src="${esc(u.replace('/x5_', '/big_'))}" loading="${i < 2 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" alt="Fotoğraf ${i + 1}"></a>`).join('') +
+    f.map((u, i) => `<a href="${esc(u.replace('/x5_', '/big_'))}" onclick="return buyutAc(this)"><img src="${esc(u.replace('/x5_', '/big_'))}" loading="${i < 2 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" alt="Fotoğraf ${i + 1}"></a>`).join('') +
     `</div>` + (f.length > 1 ? `<button type="button" class="f-ok f-onc" aria-label="Önceki fotoğraf" onclick="${kay(-1)}">‹</button><button type="button" class="f-ok f-son" aria-label="Sonraki fotoğraf" onclick="${kay(1)}">›</button><span class="f-say">${f.length} fotoğraf</span>` : '') + `</div>`;
 }
 function evKart(e) {
@@ -1265,6 +1278,56 @@ window.addEventListener('resize', () => {
   const d = dar();
   if (d !== sonDar) { sonDar = d; panelDurum(!d); } else { altPay(); popupPaylari(); yenile(); }
 });
+})();
+</script>
+<div id="buyut" hidden role="dialog" aria-modal="true" aria-label="Fotoğraf">
+<div class="b-serit" id="b-serit"></div>
+<button type="button" class="b-kapat" aria-label="Kapat">×</button>
+<button type="button" class="b-onc" aria-label="Önceki fotoğraf">‹</button>
+<button type="button" class="b-son" aria-label="Sonraki fotoğraf">›</button>
+<div class="b-say" id="b-say"></div>
+</div>
+<script>
+(function () {
+  var kap = document.getElementById('buyut'), serit = document.getElementById('b-serit'), say = document.getElementById('b-say');
+  var acik = false, gecmis = false, odak = null;
+  function sayac() { var w = serit.clientWidth || 1; say.textContent = (Math.round(serit.scrollLeft / w) + 1) + ' / ' + serit.children.length; }
+  function git(d) { serit.scrollBy({left: d * serit.clientWidth, behavior: 'smooth'}); }
+  window.buyutAc = function (a) {
+    var as = Array.prototype.slice.call(a.parentNode.querySelectorAll('a')), i = as.indexOf(a);
+    serit.textContent = '';
+    as.forEach(function (x) {
+      var k = document.createElement('div'), im = document.createElement('img');
+      k.className = 'b-kare'; im.referrerPolicy = 'no-referrer'; im.alt = ''; im.src = x.getAttribute('href');
+      k.appendChild(im); serit.appendChild(k);
+    });
+    odak = document.activeElement;
+    kap.hidden = false; acik = true;
+    document.documentElement.style.overflow = 'hidden';
+    serit.scrollLeft = Math.max(0, i) * serit.clientWidth; sayac();
+    try { history.pushState({buyut: 1}, ''); gecmis = true; } catch (e) { gecmis = false; }
+    kap.querySelector('.b-kapat').focus({preventScroll: true});
+    return false;
+  };
+  function kapat(geri) {
+    if (!acik) return;
+    acik = false; kap.hidden = true; serit.textContent = '';
+    document.documentElement.style.overflow = '';
+    if (geri && gecmis) { gecmis = false; history.back(); } else { gecmis = false; }
+    if (odak && odak.focus) try { odak.focus({preventScroll: true}); } catch (e) {}
+  }
+  kap.querySelector('.b-kapat').addEventListener('click', function () { kapat(true); });
+  kap.querySelector('.b-onc').addEventListener('click', function () { git(-1); });
+  kap.querySelector('.b-son').addEventListener('click', function () { git(1); });
+  serit.addEventListener('click', function (e) { if (e.target.tagName !== 'IMG') kapat(true); });
+  serit.addEventListener('scroll', sayac, {passive: true});
+  addEventListener('keydown', function (e) {
+    if (!acik) return;
+    if (e.key === 'Escape') kapat(true);
+    else if (e.key === 'ArrowRight') git(1);
+    else if (e.key === 'ArrowLeft') git(-1);
+  });
+  addEventListener('popstate', function () { if (acik) { gecmis = false; kapat(false); } });
 })();
 </script>
 </body>
